@@ -11,7 +11,8 @@
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.7/build/pdfmake.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.7/build/vfs_fonts.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Свежая версия supabase-js поддерживает publishable keys -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
 <style>
   * { box-sizing: border-box; }
@@ -107,7 +108,6 @@
 
   .pdf-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
   .cat-hints { color: #d29922; font-size: 12px; margin-top: 4px; }
-  .password-box { max-width: 420px; margin: 0 auto; }
 </style>
 </head>
 <body>
@@ -117,13 +117,29 @@
 const { useState, useEffect } = React;
 
 /* ============================================================
-   НАСТРОЙКА SUPABASE
+   НАСТРОЙКА SUPABASE (publishable key)
    ============================================================ */
 const SUPABASE_URL = "https://fqbspundzwztegsebpe.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxYnNpcHVuZHp3enRlZ3NlYnBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDc1MTIsImV4cCI6MjExMzI4MzUxMn0.7ruwMHbvNRgZ6xDNuADYRNxD5c2iVPX7SVuFj4hjz0Q";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_x9kbouixe0vCDv1_RT7ghA_T_5g8zb-";
 const BUCKET = "induk-files";
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+/* ========== Диагностика сетевых ошибок ========== */
+function explainError(err) {
+  if (!err) return 'Неизвестная ошибка';
+  const msg = err.message || String(err);
+  if (msg === 'Failed to fetch' || msg.includes('NetworkError')) {
+    return (
+      'Нет соединения с Supabase. Проверьте: ' +
+      '1) проект активен (не на паузе) в панели Supabase; ' +
+      '2) URL проекта верный; ' +
+      '3) ключ publishable актуален; ' +
+      '4) не блокирует ли VPN/расширение.'
+    );
+  }
+  return msg;
+}
 
 /* ========== Утилиты ========== */
 function formatDate(iso) {
@@ -312,11 +328,12 @@ function RegisterForm({ onDone, onCancel }) {
       });
       if (signErr) throw signErr;
       if (!data.session) {
-        setError('Регистрация создана, но вход не выполнен. Проверьте настройки Auth (выключите email confirmation).');
+        setError(
+          'Регистрация создана, но вход не выполнен. В Supabase → Authentication → Providers → Email выключите "Confirm email", затем попробуйте войти.'
+        );
         return;
       }
       const user = data.user;
-      // Страховочный upsert профиля (на случай если триггер не сработал)
       await sb.from('profiles').upsert({
         id: user.id,
         fio: fio.trim(),
@@ -335,7 +352,8 @@ function RegisterForm({ onDone, onCancel }) {
       }
       onDone();
     } catch (err) {
-      setError(err.message || String(err));
+      console.error(err);
+      setError('Ошибка регистрации: ' + explainError(err));
     } finally {
       setBusy(false);
     }
@@ -356,7 +374,6 @@ function RegisterForm({ onDone, onCancel }) {
       <label className="form-label">Email (логин для входа)</label>
       <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)}
              placeholder="ivanov@example.ru" autoComplete="email" />
-      <div className="hint">Подойдёт любой ваш email — он используется только как логин.</div>
 
       <label className="form-label">Пароль</label>
       <input className="form-input" type="password" value={password}
@@ -402,7 +419,8 @@ function LoginForm({ onDone }) {
       if (err) throw err;
       onDone();
     } catch (err) {
-      setError('Не удалось войти: ' + (err.message || 'неизвестная ошибка'));
+      console.error(err);
+      setError('Не удалось войти: ' + explainError(err));
     } finally {
       setBusy(false);
     }
@@ -449,10 +467,7 @@ function AuthScreen({ onAuthChange }) {
       )}
 
       {mode === 'register' && (
-        <RegisterForm
-          onDone={onAuthChange}
-          onCancel={() => setMode('login')}
-        />
+        <RegisterForm onDone={onAuthChange} onCancel={() => setMode('login')} />
       )}
     </div>
   );
@@ -547,7 +562,8 @@ function ArticleForm({ user, onSave, onCancel }) {
       if (err) throw err;
       onSave(data);
     } catch (err) {
-      setError('Ошибка сохранения: ' + (err.message || err));
+      console.error(err);
+      setError('Ошибка сохранения: ' + explainError(err));
     } finally {
       setBusy(false);
     }
@@ -720,7 +736,8 @@ function ConferenceForm({ user, onSave, onCancel }) {
       if (err) throw err;
       onSave(data);
     } catch (err) {
-      setError('Ошибка сохранения: ' + (err.message || err));
+      console.error(err);
+      setError('Ошибка сохранения: ' + explainError(err));
     } finally {
       setBusy(false);
     }
@@ -1133,7 +1150,8 @@ function MainScreen({ user, onLogout }) {
       setArticles(aRes.data || []);
       setConferences(cRes.data || []);
     } catch (err) {
-      setError('Ошибка загрузки данных: ' + (err.message || err));
+      console.error(err);
+      setError('Ошибка загрузки данных: ' + explainError(err));
     } finally {
       setLoading(false);
     }
@@ -1147,7 +1165,7 @@ function MainScreen({ user, onLogout }) {
 
   async function handleDeleteArticle(item) {
     const { error: err } = await sb.from('articles').delete().eq('id', item.id);
-    if (err) { alert('Не удалось удалить: ' + err.message); return; }
+    if (err) { alert('Не удалось удалить: ' + explainError(err)); return; }
     setArticles(prev => prev.filter(a => a.id !== item.id));
   }
 
@@ -1160,7 +1178,7 @@ function MainScreen({ user, onLogout }) {
       await sb.storage.from(BUCKET).remove([item.attachment_path]);
     }
     const { error: err } = await sb.from('conferences').delete().eq('id', item.id);
-    if (err) { alert('Не удалось удалить: ' + err.message); return; }
+    if (err) { alert('Не удалось удалить: ' + explainError(err)); return; }
     setConferences(prev => prev.filter(c => c.id !== item.id));
   }
 
@@ -1245,7 +1263,10 @@ function App() {
     (async () => {
       const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
       if (cancelled) return;
-      if (error) { console.warn('profile fetch error', error); return; }
+      if (error) {
+        console.warn('profile fetch error', error);
+        return;
+      }
       setProfile({
         ...data,
         email: session.user.email,
