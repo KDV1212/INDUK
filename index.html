@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
 <title>ИНДУК — учёт научной активности ППС</title>
 
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
 
@@ -108,6 +109,7 @@
 <body>
 <div id="root"></div>
 <script type="text/babel" data-presets="react">
+/* @jsxRuntime classic */
 const { useState, useEffect } = React;
 
 /* ========== Storage ========== */
@@ -168,41 +170,51 @@ const SOURCE_LABELS = {
 
 /* ========== Metadata fetch ========== */
 async function fetchArticleMetadata(url) {
-  const proxy = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(proxy, { signal: ctrl.signal });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const html = await res.text();
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+  const proxies = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+    'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url),
+    'https://corsproxy.io/?' + encodeURIComponent(url),
+  ];
+  let lastErr = null;
+  for (const proxy of proxies) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(proxy, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
 
-    let title = (doc.querySelector('title')?.textContent || '').trim();
-    title = title.replace(/\s*[-—]\s*CyberLeninka.*$/i, '').trim();
+      let title = (doc.querySelector('title')?.textContent || '').trim();
+      title = title.replace(/\s*[-—]\s*CyberLeninka.*$/i, '').trim();
 
-    const metaDesc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
-    const authors = Array.from(doc.querySelectorAll('meta[name="citation_author"]'))
-      .map(m => m.getAttribute('content')).filter(Boolean);
-    const citationYear = doc.querySelector('meta[name="citation_publication_date"]')?.getAttribute('content')
-      || doc.querySelector('meta[name="citation_date"]')?.getAttribute('content');
-    const journal = doc.querySelector('meta[name="citation_journal_title"]')?.getAttribute('content') || '';
+      const metaDesc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
+      const authors = Array.from(doc.querySelectorAll('meta[name="citation_author"]'))
+        .map(m => m.getAttribute('content')).filter(Boolean);
+      const citationYear = doc.querySelector('meta[name="citation_publication_date"]')?.getAttribute('content')
+        || doc.querySelector('meta[name="citation_date"]')?.getAttribute('content');
+      const journal = doc.querySelector('meta[name="citation_journal_title"]')?.getAttribute('content') || '';
 
-    let year = null;
-    if (citationYear) {
-      const m = citationYear.match(/(\d{4})/);
-      if (m) year = parseInt(m[1], 10);
+      let year = null;
+      if (citationYear) {
+        const m = citationYear.match(/(\d{4})/);
+        if (m) year = parseInt(m[1], 10);
+      }
+      if (!year) {
+        const m = html.match(/(?:год|год[:\s]|публикац[ия][:\s]?)\D{0,20}(\d{4})/i)
+          || html.match(/(\d{4})\s*(?:г\.|год)/i);
+        if (m) year = parseInt(m[1], 10);
+      }
+
+      const fullText = (title + ' ' + metaDesc + ' ' + authors.join(' ')).toLowerCase();
+      return { title, description: metaDesc, authors, year, journal, fullText };
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      clearTimeout(timer);
     }
-    if (!year) {
-      const m = html.match(/(?:год|год[:\s]|публикац[ия][:\s]?)\D{0,20}(\d{4})/i)
-        || html.match(/(\d{4})\s*(?:г\.|год)/i);
-      if (m) year = parseInt(m[1], 10);
-    }
-
-    const fullText = (title + ' ' + metaDesc + ' ' + authors.join(' ')).toLowerCase();
-    return { title, description: metaDesc, authors, year, journal, fullText };
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastErr || new Error('Не удалось загрузить страницу');
 }
 
 function checkFIO(fio, text) {
@@ -210,7 +222,7 @@ function checkFIO(fio, text) {
   const lower = text.toLowerCase();
   const parts = fio.toLowerCase().split(/\s+/).filter(p => p.length > 1);
   if (!parts.length) return false;
-  if (!lower.includes(parts[0])) return false; // фамилия обязательна
+  if (!lower.includes(parts[0])) return false;
   for (let i = 1; i < parts.length; i++) {
     const p = parts[i];
     if (lower.includes(p)) return true;
