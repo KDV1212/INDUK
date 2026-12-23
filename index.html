@@ -207,7 +207,25 @@ function blobToBase64(blob) {
     r.readAsDataURL(blob);
   });
 }
-
+function sanitizeStorageFileName(name) {
+  const translit = {
+    'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z',
+    'и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r',
+    'с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','ш':'sh',
+    'щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'
+  };
+  const base = name.replace(/\.[^.]+$/, '');
+  const ext = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+  const ascii = base.split('').map(ch => {
+    const lower = ch.toLowerCase();
+    if (translit[lower]) return translit[lower];
+    if (/[a-z0-9]/i.test(ch)) return ch;
+    return '_';
+  }).join('');
+  const clean = ascii.replace(/_+/g, '_').replace(/^_+|_+$/g, '') || 'file';
+  return clean.slice(0, 60) + ext;
+}
+ 
 /* ========== Умная загрузка файлов: Mail.ru Cloud → fallback Supabase ========== */
 async function uploadFileSmart(fileBlob, filename, contentType, user, supabaseFolder) {
   try {
