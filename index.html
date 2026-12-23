@@ -230,7 +230,7 @@ function sanitizeStorageFileName(name) {
 async function uploadFileSmart(fileBlob, filename, contentType, user, supabaseFolder) {
   try {
     const base64 = await blobToBase64(fileBlob);
-    const { data, error } = await sb.functions.invoke('upload-mailru', {
+    const { data, error } = await sb.functions.invoke('hyper-endpoint', {
       body: { filename, contentType, base64 },
     });
     if (!error && data && data.url) {
