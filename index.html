@@ -249,9 +249,8 @@ async function uploadFileSmart(fileBlob, filename, contentType, user, supabaseFo
   }
 
   // Fallback: Supabase Storage
-  const ext = filename.includes('.') ? filename.split('.').pop() : 'bin';
-  const safeName = Date.now() + '_' + filename.replace(/[^\w.\-А-Яа-яЁё]+/g, '_');
-  const path = `${supabaseFolder}/${user.id}/${safeName}`;
+  const safeName = sanitizeStorageFileName(filename);
+  const path = `${supabaseFolder}/${user.id}/${Date.now()}_${safeName}`;
   const { error: upErr } = await sb.storage.from(BUCKET).upload(path, fileBlob, {
     upsert: false,
     contentType: contentType || 'application/octet-stream',
