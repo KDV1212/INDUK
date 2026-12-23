@@ -1033,11 +1033,11 @@ function FileViewer({ url, kind, name }) {
               Открыть PDF / файл в новой вкладке ↗
             </a>
           </div>
-          <details style={{ marginTop: 6 }}>
-            <summary>Встроенный просмотр PDF</summary>
-            <embed src={url} type="application/pdf" width="100%" height="420"
-                   style={{ marginTop: 8, borderRadius: 6 }} />
-          </details>
+         <div style={{ marginTop: 6 }}>
+  <a href={url} target="_blank" rel="noopener" className="link">
+    Открыть PDF в новой вкладке ↗
+  </a>
+</div>
         </>
       )}
     </div>
