@@ -1884,14 +1884,14 @@ function MainScreen({ user, onLogout, onProfileUpdate }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  async function reload() {
+   async function reload() {
     setLoading(true);
     setError('');
     try {
       const [aRes, eRes, cRes] = await Promise.all([
-        sb.from('articles').select('*').order('year', { ascending: false }).order('created_at', { ascending: false }),
-        sb.from('editions').select('*').order('year', { ascending: false }).order('created_at', { ascending: false }),
-        sb.from('conferences').select('*').order('year', { ascending: false }).order('created_at', { ascending: false }),
+        sb.from('articles').select('*').eq('user_id', user.id).order('year', { ascending: false }).order('created_at', { ascending: false }),
+        sb.from('editions').select('*').eq('user_id', user.id).order('year', { ascending: false }).order('created_at', { ascending: false }),
+        sb.from('conferences').select('*').eq('user_id', user.id).order('year', { ascending: false }).order('created_at', { ascending: false }),
       ]);
       if (aRes.error) throw aRes.error;
       if (eRes.error) throw eRes.error;
@@ -1907,7 +1907,7 @@ function MainScreen({ user, onLogout, onProfileUpdate }) {
     }
   }
 
-  useEffect(() => { reload(); }, []);
+    useEffect(() => { reload(); }, [user.id]);
 
   async function handleChangeAvatar(e) {
     const file = e.target.files && e.target.files[0];
